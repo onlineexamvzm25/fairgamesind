@@ -103,6 +103,9 @@ let state = {
   groupsDealNo: null,
    declarerWaitingWindowShown: false,
    declarerWaitingTimerInterval: null,
+   declarationUserId: null,
+   declarationSubmitted: false,
+   declarationSubmissionInProgress: false,
    resultWindowLoaded : false,
   dealAnimationPending: false,
   dealAnimationRenderActive: false,
@@ -5356,9 +5359,13 @@ function getTableCardHTML(card) {
 }
 
 
-function showDeclarerWaitingWindow() {
+function showDeclarerWaitingWindow(
+    title = "Valid declaration accepted ✓",
+    waitingMessage = "Waiting for the other players to submit or for the declaration timer to finish..."
+) {
 
-    hideBaseTableHand();
+    // Keep the player's arranged cards visible during the declaration waiting period.
+    showBaseTableHand();
 
     const timer = document.getElementById("observationTimer");
     if (timer) {
@@ -5369,8 +5376,8 @@ function showDeclarerWaitingWindow() {
     if (container) {
         container.innerHTML = `
             <div class="declarer-waiting-message">
-                <div class="declarer-waiting-title">Valid declaration accepted ✓</div>
-                <div>Waiting for the other players' declaration timers to finish...</div>
+                <div class="declarer-waiting-title">${title}</div>
+                <div>${waitingMessage}</div>
                 <div class="declarer-waiting-countdown-line">
                     Declaration timer: <strong><span id="declarerWaitingCountdown">--</span>s</strong>
                 </div>
@@ -5503,6 +5510,9 @@ async function loadSessionInfo() {
 
         state.declarationMode = false;
         state.declarationTimerStarted = false;
+        state.declarationUserId = null;
+        state.declarationSubmitted = false;
+        state.declarationSubmissionInProgress = false;
         state.resultWindowOpened = false;
         state.resultWindowLoaded = false;
         state.ignoreResultWindow = false;
@@ -5683,6 +5693,7 @@ async function loadSessionInfo() {
 
     state.declarationMode =
     data.declaration_started || false;
+    state.declarationUserId = data.declaration_user_id || null;
 
     // Clear the declaration message when declaration mode has ended or
     // results are ready. Do NOT reset declarationTimerStarted merely
@@ -5723,6 +5734,34 @@ async function loadSessionInfo() {
         String(data.declaration_user_id).toLowerCase() ===
             String(state.userId).toLowerCase();
 
+    // Restore individual submission state from the server after refresh/reconnect.
+    if (
+        state.declarationMode &&
+        data.deal_results_ready !== true &&
+        state.sessionId &&
+        state.userId
+    ) {
+        const { data: myDeclarationStatus, error: myDeclarationStatusError } =
+            await supabaseClient
+                .from("crdg_player_scores")
+                .select("submitted_for_result")
+                .eq("session_id", state.sessionId)
+                .eq("user_id", state.userId)
+                .maybeSingle();
+
+        if (myDeclarationStatusError) {
+            console.error(
+                "Unable to restore declaration submission status:",
+                myDeclarationStatusError
+            );
+        } else {
+            state.declarationSubmitted =
+                myDeclarationStatus?.submitted_for_result === true;
+        }
+    } else if (!state.declarationMode) {
+        state.declarationSubmitted = false;
+    }
+
     
     if (
         state.declarationMode &&
@@ -5736,16 +5775,51 @@ async function loadSessionInfo() {
 
 
     
-    // The valid declarer moves to the waiting/observation screen
-    // immediately. The actual observation countdown still starts
-    // only when the server marks deal_results_ready.
+    // A valid declarer should leave the declaration/result message window
+    // immediately and remain on the table with their own hand visible.
+    // The shared observation/results window opens only after all players
+    // have been processed by the server.
     if (
         iAmValidDeclarer &&
         data.deal_results_ready !== true &&
         !state.resultWindowOpened &&
         !state.declarerWaitingWindowShown
     ) {
-        showDeclarerWaitingWindow();
+        setGroupsLocked(true);
+        showBaseTableHand();
+
+        const declarerResultModal =
+            document.getElementById("dealResultModal");
+        if (declarerResultModal) {
+            declarerResultModal.style.display = "none";
+        }
+
+        const declarerResultsContainer =
+            document.getElementById("dealResultsContainer");
+        if (declarerResultsContainer) {
+            declarerResultsContainer.innerHTML = "";
+        }
+
+        state.declarerWaitingWindowShown = true;
+
+        if (state.declarerWaitingTimerInterval) {
+            clearInterval(state.declarerWaitingTimerInterval);
+            state.declarerWaitingTimerInterval = null;
+        }
+    }
+
+    if (
+        !iAmValidDeclarer &&
+        state.declarationSubmitted &&
+        data.deal_results_ready !== true &&
+        !state.resultWindowOpened &&
+        !state.declarerWaitingWindowShown
+    ) {
+        setGroupsLocked(true);
+        showDeclarerWaitingWindow(
+            "Cards submitted ✓",
+            "Your cards have been submitted. Waiting for the other players..."
+        );
     }
 
     if (
@@ -5940,6 +6014,12 @@ function clearDeclarationTimerDisplay() {
         label.innerText = "";
     }
 }
+
+function onDeclarationTimerExpired() {
+    // The shared timeout RPC remains authoritative; prompt its existing monitor.
+    checkDeclarationTimeout();
+}
+
 
 function startDeclarationTimer() {
 
@@ -6677,21 +6757,45 @@ function updateActionButtons() {
 
     if (
         state.playerStatus === "ELIMINATED" ||
-        state.isDropped ||
-        state.declarationMode
+        state.isDropped
     ) {
 
-        if (btnDiscard) {
-            btnDiscard.disabled = true;
+        if (btnDiscard) btnDiscard.disabled = true;
+        if (btnDeclare) btnDeclare.disabled = true;
+        if (btnDrop) btnDrop.disabled = true;
+
+        if (openPile) {
+            openPile.style.opacity = "0.4";
+            openPile.style.pointerEvents = "none";
         }
+
+        if (stockPile) {
+            stockPile.style.opacity = "0.4";
+            stockPile.style.pointerEvents = "none";
+        }
+
+        return;
+    }
+
+    // During declaration mode, non-declarers may arrange their 13 cards
+    // and submit them. Drawing, discarding and dropping remain disabled.
+    if (state.declarationMode) {
+        const iAmValidDeclarer =
+            state.declarationUserId &&
+            String(state.declarationUserId).toLowerCase() ===
+                String(state.userId).toLowerCase();
+
+        if (btnDiscard) btnDiscard.disabled = true;
 
         if (btnDeclare) {
-            btnDeclare.disabled = true;
+            btnDeclare.disabled =
+                iAmValidDeclarer ||
+                state.declarationSubmitted ||
+                state.declarationSubmissionInProgress ||
+                getTotalCards() !== 13;
         }
 
-        if (btnDrop) {
-            btnDrop.disabled = true;
-        }
+        if (btnDrop) btnDrop.disabled = true;
 
         if (openPile) {
             openPile.style.opacity = "0.4";
@@ -9946,9 +10050,127 @@ async function startGame() {
 
 
 
+async function submitNonDeclarerDeclaration() {
+
+    if (
+        !state.declarationMode ||
+        !state.sessionId ||
+        !state.tableId ||
+        !state.userId
+    ) {
+        return;
+    }
+
+    const isValidDeclarer =
+        state.declarationUserId &&
+        String(state.declarationUserId).toLowerCase() ===
+            String(state.userId).toLowerCase();
+
+    if (isValidDeclarer) return;
+    if (state.declarationSubmitted || state.declarationSubmissionInProgress) return;
+
+    const remainingMs = state.declarationEndAt
+        ? new Date(state.declarationEndAt).getTime() - Date.now()
+        : 0;
+
+    if (!Number.isFinite(remainingMs) || remainingMs <= 0) {
+        alert("Declaration time has expired. Your hand will be processed automatically.");
+        await checkDeclarationTimeout();
+        return;
+    }
+
+    const groupsToSubmit = JSON.parse(JSON.stringify(state.groups || []));
+    const cardCount = groupsToSubmit.reduce(
+        (total, group) => total + (Array.isArray(group) ? group.length : 0),
+        0
+    );
+
+    if (cardCount !== 13 || getTotalCards() !== 13) {
+        alert("Please arrange all 13 cards before clicking Declare.");
+        return;
+    }
+
+    state.declarationSubmissionInProgress = true;
+    updateActionButtons();
+
+    try {
+        const sessionToken = localStorage.getItem("crdgn_session_token");
+
+        if (!sessionToken) {
+            throw new Error("Login session token is missing. Please sign in again.");
+        }
+
+        // Save the latest exact arrangement before asking the server to submit it.
+        const { error: backupError } = await supabaseClient.rpc(
+            "crdg_save_declaration_backup",
+            {
+                p_session_id: state.sessionId,
+                p_table_id: state.tableId,
+                p_user_id: state.userId,
+                p_groups: groupsToSubmit,
+                p_session_token: sessionToken
+            }
+        );
+
+        if (backupError) throw backupError;
+
+        const { data, error } = await supabaseClient.rpc(
+            "crdg_submit_declaration_player",
+            {
+                p_session_id: state.sessionId,
+                p_table_id: state.tableId,
+                p_user_id: state.userId,
+                p_session_token: sessionToken
+            }
+        );
+
+        if (error) throw error;
+
+        const result = Array.isArray(data) ? data[0] : data;
+
+        if (
+            !result ||
+            !["submitted", "already_submitted"].includes(result.status)
+        ) {
+            throw new Error(
+                result?.message || "The server did not confirm your hand submission."
+            );
+        }
+
+        state.declarationSubmitted = true;
+        setGroupsLocked(true);
+
+        showDeclarerWaitingWindow(
+            "Cards submitted ✓",
+            "Your cards have been submitted. Waiting for the other players..."
+        );
+
+        // If this was the final pending player, the authoritative refresh
+        // will open the shared results/observation phase instead.
+        await loadSessionInfo();
+        await loadPlayers();
+
+    } catch (error) {
+        console.error("Non-declarer hand submission failed:", error);
+        alert(
+            error?.message ||
+            "Unable to submit your cards. Please try again before the timer expires."
+        );
+    } finally {
+        state.declarationSubmissionInProgress = false;
+        updateActionButtons();
+    }
+}
+
+
 async function declareGame() {
 
-    if (state.declarationMode || state.groupsLocked) {
+    if (state.declarationMode) {
+        await submitNonDeclarerDeclaration();
+        return;
+    }
+
+    if (state.groupsLocked) {
         return;
     }
 
@@ -10181,9 +10403,31 @@ async function declareGame() {
         return;
     }
 
+    // Refresh the shared server deadline for the declarer's immediate waiting screen.
+    const { data: declarationSession, error: declarationSessionError } =
+        await supabaseClient
+            .from("crdg_game_sessions")
+            .select("declaration_user_id,declaration_end_at")
+            .eq("session_id", state.sessionId)
+            .single();
+
+    if (declarationSessionError) {
+        console.error(
+            "Unable to refresh declaration deadline:",
+            declarationSessionError
+        );
+    } else {
+        state.declarationUserId =
+            declarationSession?.declaration_user_id || state.userId;
+        state.declarationEndAt =
+            declarationSession?.declaration_end_at || state.declarationEndAt;
+    }
+
     // The server accepted the declaration. Stop the active-seat animation
     // immediately, before the remaining local UI/score work completes.
     state.declarationMode = true;
+    state.declarationUserId = state.declarationUserId || state.userId;
+    state.declarationSubmitted = true;
     clearActiveTurnSeatDisplay();
 
     // Remember the declaration card for refresh/reconnect handling.
