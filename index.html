@@ -204,6 +204,16 @@
             .notice-item { font-size: 12px; padding: 7px 10px; }
             .brand h1 { font-size: 25px; }
         }
+
+        .android-download-link {
+            display:none; margin:9px auto 12px; color:#ff3b45;
+            font-size:13px; font-weight:900; text-decoration:underline;
+            text-underline-offset:3px; animation:androidDownloadBlink 1.15s ease-in-out infinite;
+        }
+        .android-download-link.is-visible { display:inline-block; }
+        .android-download-link:focus-visible { outline:2px solid #ff6b73; outline-offset:4px; border-radius:3px; }
+        @keyframes androidDownloadBlink { 0%,100% { opacity:1; } 50% { opacity:.28; } }
+        @media (prefers-reduced-motion: reduce) { .android-download-link { animation:none; } }
     </style>
 </head>
 <body>
@@ -220,6 +230,18 @@
                 <div class="notice-item">🤝 Play only with trusted friends only</div>
                 <div class="notice-item help">💬 WhatsApp Help: <a href="https://wa.me/918125250125" target="_blank" rel="noopener noreferrer">8125250125</a></div>
             </div>
+            <a class="android-download-link" href="https://github.com/onlineexamvzm25/fairgamesind/releases/latest/download/GameZone.apk" download="GameZone.apk">📱 Download Android App</a>
+            <script>
+                (function () {
+                    var ua = navigator.userAgent || '';
+                    var isAndroidWebView = /Android/i.test(ua) &&
+                        (/\bwv\b/i.test(ua) || /Version\/[\d.]+.*Chrome\/[\d.]+.*Mobile/i.test(ua));
+                    if (!isAndroidWebView) {
+                        var link = document.currentScript.previousElementSibling;
+                        if (link) link.classList.add('is-visible');
+                    }
+                })();
+            </script>
             <h1>GAME ZONE..in</h1>
             <p>Free Game • No Cash • Play Fun</p>
         </section>
@@ -348,6 +370,7 @@
         </section>
 
         <div class="footer"><strong>Free Game</strong> • No real-money transactions</div>
+
     </main>
 </div>
 

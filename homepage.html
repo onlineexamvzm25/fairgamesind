@@ -59,6 +59,16 @@
           .balance-sub { font-size:9px; }
       }
       @media(prefers-reduced-motion:reduce) { .balance-reminder-message { animation:none; } }
+
+        .android-download-link {
+            display:none; margin:9px auto 12px; color:#ff3b45;
+            font-size:13px; font-weight:900; text-decoration:underline;
+            text-underline-offset:3px; animation:androidDownloadBlink 1.15s ease-in-out infinite;
+        }
+        .android-download-link.is-visible { display:inline-block; }
+        .android-download-link:focus-visible { outline:2px solid #ff6b73; outline-offset:4px; border-radius:3px; }
+        @keyframes androidDownloadBlink { 0%,100% { opacity:1; } 50% { opacity:.28; } }
+        @media (prefers-reduced-motion: reduce) { .android-download-link { animation:none; } }
     </style>
 </head>
 
@@ -144,6 +154,20 @@
 
     </header>
 
+    <div style="text-align:center;">
+        <a class="android-download-link" href="https://github.com/onlineexamvzm25/fairgamesind/releases/latest/download/GameZone.apk" download="GameZone.apk">📱 Download Android App</a>
+    </div>
+    <script>
+        (function () {
+            var ua = navigator.userAgent || '';
+            var isAndroidWebView = /Android/i.test(ua) &&
+                (/\bwv\b/i.test(ua) || /Version\/[\d.]+.*Chrome\/[\d.]+.*Mobile/i.test(ua));
+            if (!isAndroidWebView) {
+                var link = document.querySelector('.android-download-link');
+                if (link) link.classList.add('is-visible');
+            }
+        })();
+    </script>
 
     <!-- Balance -->
 
@@ -201,7 +225,7 @@
             </span>
 
             <span class="game-sub">
-                Solo 1 Deal ( Free Practice RUMMY )
+              Solo Free Practice RUMMY
             </span>
 
         </button>
@@ -431,6 +455,7 @@
     <div class="footer">
         Indian Rummy • Free Chips • Play for Fun
     </div>
+
 
 
 </main>
@@ -771,4 +796,3 @@
     </script>
 </body>
 </html>
-```
