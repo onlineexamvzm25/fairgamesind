@@ -982,7 +982,7 @@ function featureAlert(
 
     alert(
         feature +
-        " feature will be available soon."
+        " ... Not Avaialabl..! Please contact HELP"
     );
 }
 

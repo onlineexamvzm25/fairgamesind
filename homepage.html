@@ -8,7 +8,7 @@
     content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
 >
 
-<title>Indian Rummy</title>
+<title>GAME ZONE..in Home</title>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -19,6 +19,46 @@
       .games { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:12px !important; }
       .games > .game-button { width:100% !important; min-width:0; margin:0 !important; }
       @media(max-width:380px){ .games{gap:8px !important;} .games .game-label{font-size:12px;} .games .game-sub{font-size:10px;} }
+
+      /* Safety reminder panel uses the existing balance-card space. */
+      .balance-card {
+          display:grid;
+          grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);
+          align-items:center;
+          column-gap:14px;
+      }
+      .balance-main { min-width:0; position:relative; z-index:1; }
+      .balance-reminder {
+          position:relative; z-index:1; min-width:0; min-height:88px;
+          display:flex; flex-direction:column; justify-content:center;
+          align-items:center; text-align:center; padding:9px 10px;
+          border:1px solid rgba(116,190,255,.20); border-radius:15px;
+          background:linear-gradient(135deg,rgba(16,105,91,.25),rgba(39,91,170,.32));
+          overflow:hidden;
+      }
+      .balance-reminder-label {
+          color:#8fe8c3; font-size:9px; font-weight:900; letter-spacing:1px;
+          margin-bottom:6px; text-transform:uppercase;
+      }
+      .balance-reminder-message {
+          color:#f4f7ff; font-size:clamp(10px,1.7vw,13px); line-height:1.35;
+          font-weight:800; min-height:34px; display:flex; align-items:center;
+          justify-content:center; overflow-wrap:anywhere;
+          animation:reminderIn .55s ease both;
+      }
+      .balance-reminder-message a { color:#9af0c8; text-decoration:underline; text-underline-offset:2px; }
+      .balance-reminder-dots { display:flex; gap:4px; margin-top:7px; }
+      .balance-reminder-dots span { width:4px; height:4px; border-radius:50%; background:rgba(255,255,255,.3); }
+      .balance-reminder-dots span.active { width:13px; border-radius:5px; background:#80e5b7; }
+      @keyframes reminderIn { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
+      @media(max-width:380px) {
+          .balance-card { column-gap:8px; padding-left:14px; padding-right:14px; }
+          .balance-reminder { padding:7px 6px; min-height:82px; border-radius:12px; }
+          .balance-reminder-label { font-size:8px; letter-spacing:.6px; }
+          .balance-reminder-message { font-size:10px; line-height:1.25; }
+          .balance-sub { font-size:9px; }
+      }
+      @media(prefers-reduced-motion:reduce) { .balance-reminder-message { animation:none; } }
     </style>
 </head>
 
@@ -76,7 +116,7 @@
         <div>
 
             <div class="brand-small">
-                INDIAN RUMMY
+                GAME ZONE..in
             </div>
 
             <div
@@ -109,28 +149,30 @@
 
     <section class="balance-card">
 
-        <div class="balance-label">
-            AVAILABLE CHIPS
-        </div>
-
-        <div class="balance-row">
-
-            <div class="coin">
-                🪙
+        <div class="balance-main">
+            <div class="balance-label">
+                AVAILABLE CHIPS
             </div>
 
-            <div
-                id="balance"
-                class="balance"
-            >
-                0.00
+            <div class="balance-row">
+                <div class="coin">🪙</div>
+                <div id="balance" class="balance">0.00</div>
             </div>
 
+            <div class="balance-sub">
+                Free game • No cash • Play for fun
+            </div>
         </div>
 
-        <div class="balance-sub">
-            Free game • No cash • Play for fun
-        </div>
+        <aside class="balance-reminder" aria-label="Game safety reminders">
+            <div class="balance-reminder-label">PLAY SAFE</div>
+            <div id="balanceReminderMessage" class="balance-reminder-message" aria-live="polite">
+                Don't play online games for MONEY
+            </div>
+            <div class="balance-reminder-dots" id="balanceReminderDots" aria-hidden="true">
+                <span class="active"></span><span></span><span></span><span></span><span></span>
+            </div>
+        </aside>
 
     </section>
 
@@ -159,7 +201,7 @@
             </span>
 
             <span class="game-sub">
-                Solo Game
+                Solo 1 Deal ( Free Practice RUMMY )
             </span>
 
         </button>
@@ -179,7 +221,7 @@
             </span>
 
             <span class="game-sub">
-                Friends Game Pool
+                Friends Pool 101 / 201 ( RUMMY )
             </span>
 
         </button>
@@ -199,7 +241,7 @@
             </span>
 
             <span class="game-sub">
-                Friends Game Points
+                Friends Game Points ( 1 DEAL )
             </span>
 
         </button>
@@ -224,7 +266,7 @@
         >
             <span class="game-icon">🃏</span>
             <span class="game-label">JANA OR PATTU</span>
-            <span class="game-sub">Play With Friends</span>
+            <span class="game-sub">Play For 21 with Friends</span>
         </button>
 
 
@@ -233,7 +275,7 @@
             onclick="location.href='sets.html?game_type=SETS'"
         >
             <span class="game-icon">🎴</span>
-            <span class="game-label">SETS</span>
+            <span class="game-label">SETS ( 3 SETS )</span>
             <span class="game-sub">Play With Friends</span>
         </button>
 
@@ -694,6 +736,39 @@
 
 
     <script src="homepage.js"></script>
+    <script src="whatsapp-help.js"></script>
+    <script>
+    (function () {
+        const messageEl = document.getElementById('balanceReminderMessage');
+        const dotsEl = document.getElementById('balanceReminderDots');
+        if (!messageEl || !dotsEl) return;
+
+        const helpUrl = 'https://wa.me/918125250125?text=' +
+            encodeURIComponent('I am interested in game zone..in... and need help..');
+        const reminders = [
+            { text: "Don't play online games for MONEY" },
+            { text: 'You never win online money' },
+            { text: "Don't add money" },
+            { text: 'Play only with trusted friends only' },
+            { html: 'Help ' +" : "+' <a href="' + helpUrl + '" target="_blank" rel="noopener"> 8125250125</a>' }
+        ];
+        const dots = Array.from(dotsEl.children);
+        let current = 0;
+
+        function showReminder(index) {
+            current = index;
+            messageEl.style.animation = 'none';
+            void messageEl.offsetWidth;
+            messageEl.innerHTML = reminders[index].html || '';
+            if (!reminders[index].html) messageEl.textContent = reminders[index].text;
+            messageEl.style.animation = '';
+            dots.forEach((dot, i) => dot.classList.toggle('active', i === index));
+        }
+
+        showReminder(0);
+        window.setInterval(() => showReminder((current + 1) % reminders.length), 3200);
+    })();
+    </script>
 </body>
 </html>
 ```
