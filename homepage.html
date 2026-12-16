@@ -22,12 +22,20 @@
 
       /* Safety reminder panel uses the existing balance-card space. */
       .balance-card {
-          display:grid;
-          grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);
+          display:grid !important;
+          grid-template-columns:minmax(0,1fr) minmax(112px,.78fr) !important;
           align-items:center;
-          column-gap:14px;
+          column-gap:22px !important;
       }
       .balance-main { min-width:0; position:relative; z-index:1; }
+      .balance-row { min-width:0; gap:7px; }
+      .balance-row .coin { flex:0 0 auto; }
+      .balance-row .balance {
+          min-width:0;
+          white-space:nowrap;
+          font-size:clamp(22px,5.8vw,40px) !important;
+          letter-spacing:0;
+      }
       .balance-reminder {
           position:relative; z-index:1; min-width:0; min-height:88px;
           display:flex; flex-direction:column; justify-content:center;
@@ -52,13 +60,56 @@
       .balance-reminder-dots span.active { width:13px; border-radius:5px; background:#80e5b7; }
       @keyframes reminderIn { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
       @media(max-width:380px) {
-          .balance-card { column-gap:8px; padding-left:14px; padding-right:14px; }
+          .balance-card {
+              grid-template-columns:minmax(0,1fr) minmax(104px,.78fr) !important;
+              column-gap:15px !important;
+              padding-left:14px;
+              padding-right:14px;
+          }
+          .balance-row .balance { font-size:clamp(19px,5.1vw,29px) !important; }
           .balance-reminder { padding:7px 6px; min-height:82px; border-radius:12px; }
           .balance-reminder-label { font-size:8px; letter-spacing:.6px; }
           .balance-reminder-message { font-size:10px; line-height:1.25; }
           .balance-sub { font-size:9px; }
       }
       @media(prefers-reduced-motion:reduce) { .balance-reminder-message { animation:none; } }
+
+      /* Account options are collapsed until the heading is tapped. */
+      .account-toggle {
+          display:flex !important;
+          align-items:center;
+          justify-content:space-between;
+          width:100%;
+          cursor:pointer;
+          border:0;
+          background:transparent;
+          color:inherit;
+          text-align:left;
+          font:inherit;
+          padding:0;
+      }
+      .account-toggle:focus-visible {
+          outline:2px solid #80e5b7;
+          outline-offset:5px;
+          border-radius:5px;
+      }
+      .account-toggle-arrow {
+          margin-left:12px;
+          font-size:16px;
+          opacity:.8;
+          transition:transform .2s ease;
+      }
+      .account-toggle[aria-expanded="true"] .account-toggle-arrow {
+          transform:rotate(180deg);
+      }
+      .account-menu[hidden] { display:none !important; }
+      .account-menu.account-menu-open {
+          animation:accountMenuIn .22s ease both;
+      }
+      @keyframes accountMenuIn {
+          from { opacity:0; transform:translateY(-6px); }
+          to { opacity:1; transform:translateY(0); }
+      }
 
         .android-download-link {
             display:none; margin:9px auto 12px; color:#ff3b45;
@@ -155,7 +206,7 @@
     </header>
 
     <div style="text-align:center;">
-        <a class="android-download-link" href="https://github.com/onlineexamvzm25/fairgamesind/releases/latest/download/GameZone.apk" download="GameZone.apk">📱 Download Android App</a>
+        <a class="android-download-link" href="https://github.com/gameszonein2/fairgamesind/releases/latest/download/GameZone.apk" download="GameZone.apk">📱 Download Android App</a>
     </div>
     <script>
         (function () {
@@ -310,11 +361,21 @@
     <!-- Account -->
 
     <div class="section-title">
-        ACCOUNT
+        <button
+            type="button"
+            id="accountToggle"
+            class="account-toggle"
+            aria-expanded="false"
+            aria-controls="accountMenu"
+            onclick="toggleAccountMenu()"
+        >
+            <span>ACCOUNT</span>
+            <span class="account-toggle-arrow" aria-hidden="true">⌄</span>
+        </button>
     </div>
 
 
-    <section class="account-menu">
+    <section class="account-menu" id="accountMenu" hidden>
 
 
         <button
@@ -763,6 +824,17 @@
     <script src="homepage.js"></script>
     <script src="whatsapp-help.js"></script>
     <script>
+    function toggleAccountMenu() {
+        const menu = document.getElementById('accountMenu');
+        const toggle = document.getElementById('accountToggle');
+        if (!menu || !toggle) return;
+
+        const isOpening = menu.hidden;
+        menu.hidden = !isOpening;
+        toggle.setAttribute('aria-expanded', String(isOpening));
+        menu.classList.toggle('account-menu-open', isOpening);
+    }
+
     (function () {
         const messageEl = document.getElementById('balanceReminderMessage');
         const dotsEl = document.getElementById('balanceReminderDots');
