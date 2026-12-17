@@ -3096,7 +3096,7 @@ async function draw(source, targetGroup = 5) {
         // --------------------------------------------------
         state.drawInProgress = false;
 
-        console.log("DRAW lock released.");
+       // console.log("DRAW lock released.");
     }
 }
 
@@ -5520,7 +5520,7 @@ async function runDealDistributionAnimation() {
     const stockCenterY = stockRect.top + stockRect.height / 2;
     const duration = 350;
     const stagger = 35;
-    const audioUrl = new URL("deal.mp3", document.baseURI).href;
+    const audioUrl = new URL("discard.mp3", document.baseURI).href;
     const animationPromises = [];
 
     targets.forEach((target, index) => {
@@ -5987,22 +5987,43 @@ async function checkSupabaseAvailability() {
     if (!navigator.onLine) return false;
 
     let timeoutHandle;
+
     try {
         const controller = new AbortController();
-        timeoutHandle = setTimeout(() => controller.abort(), 5000);
 
-        // Any HTTP response means the Supabase endpoint is reachable.
-        await fetch(SUPABASE_URL + "/rest/v1/", {
-            method: "GET",
-            cache: "no-store",
-            signal: controller.signal
-        });
-        return true;
+        timeoutHandle = setTimeout(
+            () => controller.abort(),
+            5000
+        );
+
+        const response = await fetch(
+            SUPABASE_URL + "/auth/v1/health",
+            {
+                method: "GET",
+                headers: {
+                    "apikey": SUPABASE_KEY
+                },
+                cache: "no-store",
+                signal: controller.signal
+            }
+        );
+
+        
+
+        return response.ok;
+
     } catch (error) {
-        console.warn("SOLO SUPABASE AVAILABILITY CHECK FAILED:", error?.message || error);
+        console.warn(
+            "SUPABASE HEALTH CHECK FAILED:",
+            error?.message || error
+        );
+
         return false;
+
     } finally {
-        if (timeoutHandle) clearTimeout(timeoutHandle);
+        if (timeoutHandle) {
+            clearTimeout(timeoutHandle);
+        }
     }
 }
 
@@ -6334,40 +6355,8 @@ async function loadPlayers(playersData = null) {
             return;
         }
 
-        let relative =
-            Number(player.fixed_seat_no) -
-            Number(state.fixedSeatNo);
-
-        if (relative < 0) {
-            relative += 6;
-        }
-
-        let target = null;
-
-        switch (relative) {
-
-            case 1:
-                target = "opp4";
-                break;
-
-            case 2:
-                target = "opp2";
-                break;
-
-            case 3:
-                target = "opp1";
-                break;
-
-            case 4:
-                target = "opp3";
-                break;
-
-            case 5:
-                target = "opp5";
-                break;
-        }
-
-        if (!target) return;
+        // SOLO has exactly one opponent. Always show Computer at top-centre.
+        const target = "opp1";
 
         let icons = "";
         

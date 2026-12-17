@@ -8,16 +8,13 @@ const SUPABASE_URL ='https://dbfycihbcosuxxkrmbhl.supabase.co';
 
 const SUPABASE_KEY ='sb_publishable_aOyXtAbzrrX0Z9jPAU1qEA_0ZnK35BX';
 
-
-
-
-
-
 const supabaseClient =
 supabase.createClient(
 SUPABASE_URL,
 SUPABASE_KEY
 );
+
+
 
 
 // =====================================================
@@ -3015,11 +3012,6 @@ async function onObservationTimerExpired()
                 : finalizationData;
 
 
-        console.log(
-            "FRIENDS settlement finalization:",
-            result
-        );
-
 
         // --------------------------------------------------
         // SETTLEMENT ACCEPTED
@@ -3070,10 +3062,6 @@ async function onObservationTimerExpired()
         // CANCELLED / NO_SETTLEMENT / OTHER RESULT
         // Continue normal next-deal process immediately.
         // --------------------------------------------------
-
-        console.log(
-            "FRIENDS settlement not completed. Starting next deal."
-        );
 
         await startNextDeal();
 
@@ -7565,43 +7553,46 @@ let networkMonitorHandle = null;
 
 
 async function checkSupabaseAvailability() {
+    if (!navigator.onLine) return false;
 
-    if (!navigator.onLine) {
-        return false;
-    }
+    let timeoutHandle;
 
     try {
-
         const controller = new AbortController();
 
-        const timeoutHandle = setTimeout(
+        timeoutHandle = setTimeout(
             () => controller.abort(),
             5000
         );
 
-        // Any HTTP response means Supabase is reachable.
-        // Only a real fetch/network failure is treated as offline.
-        await fetch(
-            SUPABASE_URL + "/rest/v1/",
+        const response = await fetch(
+            SUPABASE_URL + "/auth/v1/health",
             {
                 method: "GET",
+                headers: {
+                    "apikey": SUPABASE_KEY
+                },
                 cache: "no-store",
                 signal: controller.signal
             }
         );
 
-        clearTimeout(timeoutHandle);
+        
 
-        return true;
+        return response.ok;
 
     } catch (error) {
-
         console.warn(
-            "SUPABASE AVAILABILITY CHECK FAILED:",
+            "SUPABASE HEALTH CHECK FAILED:",
             error?.message || error
         );
 
         return false;
+
+    } finally {
+        if (timeoutHandle) {
+            clearTimeout(timeoutHandle);
+        }
     }
 }
 
@@ -9546,11 +9537,6 @@ async function connectCrdgVoice() {
                     crdgVoiceAudioElements.add(audioElement);
 
                     document.body.appendChild(audioElement);
-
-                    console.log(
-                        "Voice received from:",
-                        participant.name
-                    );
                 }
             }
         );
@@ -9571,7 +9557,7 @@ async function connectCrdgVoice() {
         room.on(
             LivekitClient.RoomEvent.Disconnected,
             () => {
-                console.log("LiveKit disconnected");
+               // console.log("LiveKit disconnected");
                 crdgVoiceRoom = null;
                 updateVoiceMicButton(false, "Voice disconnected");
             }
@@ -9594,12 +9580,6 @@ async function connectCrdgVoice() {
         await room.localParticipant.setMicrophoneEnabled(false);
 
         updateVoiceMicButton(false, "Voice connected — microphone muted");
-
-        console.log(
-            "Rummy voice connected:",
-            data.roomName,
-            data.participantName
-        );
 
     } catch (error) {
         console.error("Rummy voice connection failed:", error);
@@ -10383,17 +10363,6 @@ async function declareGame() {
             p_joker_card: state.jokerCard
         }
     );
-
-    console.log("DECLARATION SNAPSHOT CHECK", {
-        declareCard,
-        groupsForDeclaration,
-        groupedCardCount: groupsForDeclaration.reduce(
-            (total, group) => total + group.length,
-            0
-        ),
-        finalGroupsData,
-        finalGroupsError
-    });
 
     if (finalGroupsError) {
         console.error(

@@ -1694,3 +1694,12 @@ body.crdg-solo-dealing #group5 {
     min-height: 0 !important;
     max-height: none !important;
 }
+
+
+/* SOLO: display only the Computer seat at the top centre */
+#opp2,
+#opp3,
+#opp4,
+#opp5 {
+    display: none !important;
+}
